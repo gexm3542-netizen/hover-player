@@ -29,6 +29,42 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:radial-gradient(1200px 700px at 50% -10%,#1b1d27 0%,var(--ink) 60%);color:var(--paper);font-family:var(--ui);overflow:hidden;touch-action:manipulation}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.card .head{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px}
+.save-btn{margin-left:auto;background:transparent;border:1px solid #3a404f;color:#c8c2b6;border-radius:14px;padding:3px 10px;font:600 12px/1.3 system-ui,sans-serif;cursor:pointer}
+.save-btn.saved{border-color:#7fd3c4;color:#7fd3c4;background:rgba(127,211,196,.12)}
+.tag.rk{color:#9bc0d6;border-color:rgba(155,192,214,.32)}
+.pitch-pill{display:inline-flex;align-items:baseline;gap:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:1px 7px;font-size:12.5px;color:#f4efe6}
+.pitch-m{display:inline-block;padding:1px .5px 0}
+.pitch-m.hi{border-top:2px solid #7fd3c4}
+.pitch-m.drop{border-top:2px solid #f2a7bf;border-right:2px solid #f2a7bf;padding-right:2px;margin-right:1px}
+.pitch-n{font-size:10.5px;color:#8fa6b5;font-weight:600}
+.cnkr{margin:8px 0 6px;padding:6px 0 6px 10px;border-left:2px solid #6a8e81;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.45}
+.cnkr-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px}
+.cnkr-item{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:5px}
+.cnkr-b{font:700 9.5px/1.3 system-ui,sans-serif;letter-spacing:.07em;padding:1px 5px;border-radius:4px;border:1px solid #444}
+.cnkr-b.cn{color:#c2aef1;border-color:rgba(184,155,235,.4)}
+.cnkr-b.kr{color:#8bd9c3;border-color:rgba(131,203,172,.4)}
+.cnkr-hz{font-size:14.5px;color:#fff;font-weight:600}
+.cnkr-py{color:#cbb5f5;font-size:12.5px}
+.cnkr-ro{color:#97d9c7;font-size:12.5px}
+.cnkr-rk{color:#8a9690;font-size:11.5px}
+.cnkr-def{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:4px;padding:0 5px;font-size:12px;color:#e8e4dc}
+.cnkr-def.same{color:#9be2c8;border-color:rgba(139,217,195,.32);background:rgba(139,217,195,.09)}
+.cnkr-note{display:flex;align-items:baseline;gap:7px;font-size:12.5px;color:#ddd8ce}
+.cnkr-nlbl{font:700 9.5px/1.3 system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#d8bb88;border:1px solid rgba(216,187,136,.35);padding:1px 5px;border-radius:4px;white-space:nowrap}
+.kj-ck{font-size:11.5px;color:#b8b2c8;margin-left:6px}
+.kj-ck b{color:#97d9c7;font-weight:600;margin-left:5px}
+#savedBtn{position:fixed;top:10px;right:12px;z-index:25;background:rgba(20,22,29,.88);border:1px solid #394440;color:#9be2c8;border-radius:16px;padding:5px 11px;font:600 12px/1.2 system-ui,sans-serif;cursor:pointer}
+#savedModal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:18px}
+#savedModal.open{display:flex}
+.saved-box{background:#14161d;border:1px solid #313744;border-radius:12px;max-width:460px;width:100%;max-height:78vh;display:flex;flex-direction:column;padding:16px;color:#f4efe6}
+.saved-list{overflow:auto;margin:10px 0;display:flex;flex-direction:column;gap:6px}
+.saved-it{display:flex;align-items:baseline;gap:8px;padding:6px 8px;background:rgba(255,255,255,.04);border-radius:7px;font-size:14px}
+.saved-it .rm{margin-left:auto;background:none;border:0;color:#999;cursor:pointer;font-size:14px}
+.saved-acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.saved-acts button{background:#1e2624;border:1px solid #3f5c52;color:#a5e2ca;border-radius:8px;padding:6px 12px;font:600 12.5px system-ui,sans-serif;cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -213,6 +249,7 @@ ol.senses .pos{display:block;font-size:11.5px;color:var(--faint);letter-spacing:
   </div>
 </div>
 
+<script src="gold-cnkr.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -298,7 +335,34 @@ $('#eplist').addEventListener('click', async ev => {
     }
     try { await DB.del(id); } catch (e) {}
     if (EP && current_id === id) { v.removeAttribute('src'); v.load(); EP = null; L = []; current_id = null; }
-    refresh(); return;
+    
+pop.addEventListener('click', ev => {
+  const b = ev.target.closest('.save-btn');
+  if (!b) return;
+  ev.stopPropagation();
+  const nowSaved = toggleSaveWord(b.dataset.sw, b.dataset.sr, b.dataset.sm);
+  b.classList.toggle('saved', nowSaved);
+  b.textContent = nowSaved ? '★ Saved' : '☆ Save';
+});
+updateSavedBtn();
+const sBtn = document.getElementById('savedBtn'), sMod = document.getElementById('savedModal');
+if (sBtn && sMod) {
+  sBtn.onclick = () => { renderSavedModal(); sMod.classList.add('open'); };
+  document.getElementById('savedClose').onclick = () => sMod.classList.remove('open');
+  sMod.onclick = e => { if (e.target === sMod) sMod.classList.remove('open'); };
+  document.getElementById('savedCopy').onclick = () => {
+    const txt = loadSaved().map(x => x.w + '\t' + x.r + '\t' + x.m).join('\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(txt);
+    toast('Copied ' + loadSaved().length + ' words');
+  };
+  document.getElementById('savedDl').onclick = () => {
+    const blob = new Blob([JSON.stringify(loadSaved(), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'hover-saved-words.json'; a.click();
+  };
+  document.getElementById('savedClear').onclick = () => { writeSaved([]); renderSavedModal(); };
+}
+
+refresh(); return;
   }
   if (current_id === id && EP) { $('#load').hidden = true; return; }
   try { const rec = await DB.get(id); if (rec) openEpisode(rec); } catch (e) { lmsg('That episode couldn\'t be opened. Try adding it again.'); }
@@ -389,12 +453,109 @@ function applyCorrections(list) {
   return n;
 }
 let resumed = false, lastSave = 0, current_id = null;
+
+function hiraNorm(s){return (s||'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));}
+function goldLookup(w,r){
+  const G=window.GOLD_CNKR; if(!G||!w)return null;
+  const vw=G.v&&G.v[w];
+  const useV=vw&&(!r||hiraNorm(r)===hiraNorm(vw[0]));
+  let zh=null,kr=null,orig=null;
+  if(useV){
+    const c=vw[1],k=vw[2];
+    if(c)zh=[c[4]||c[0]||w,c[0]||w,c[1]||'',c[2]==='✓ same'?1:0,c[2]==='✓ same'?'':(c[2]||''),c[3]||0];
+    if(k)kr=[k[0],k[1],k[2]==='✓ same'?1:0,k[2]==='✓ same'?'':(k[2]||''),k[3]||0];
+    if(vw[4])orig=[vw[3]||'Compare',vw[4]];
+  }else{
+    const z=G.z&&G.z[w],k=G.k&&G.k[w],o=G.o&&G.o[w];
+    if(z)zh=[z[0]||z[1]||w,z[1]||w,z[2]||'',z[3]===1?1:0,z[3]===1?'':(z[4]||''),z[5]||0];
+    if(k)kr=[k[0],k[1],k[2]===1?1:0,k[2]===1?'':(k[3]||''),k[4]||0];
+    if(o){const lb=o[0]==='JP'?'JP Origin':o[0]==='Buddhist'?'Buddhist CN':o[0]==='CN'?'CN Origin':o[0];orig=[lb,o[1]];}
+  }
+  return (zh||kr||orig)?{zh,kr,orig}:null;
+}
+function goldApply(ep){
+  const G=window.GOLD_CNKR; if(!G||!ep)return;
+  for(const e of (ep.dict||[])){
+    const g=goldLookup(e.w,e.r); if(!g)continue;
+    if(g.zh)e.zh=g.zh; else delete e.zh;
+    if(g.kr)e.kr=g.kr; else delete e.kr;
+    if(g.orig)e.orig=g.orig; else delete e.orig;
+  }
+  if(ep.kanji&&G.kz){
+    for(const [ch,kd] of Object.entries(ep.kanji)){
+      const ck=G.kz[ch]; if(!ck)continue;
+      if(ck[0])kd.zh=ck[0];
+      if(ck[1])kd.kr=ck[1];
+    }
+  }
+}
+function pitchHTML(pa,rd){
+  if(!Array.isArray(pa)||!pa.length||!rd)return '';
+  const clean=rd.replace(/[\s・、。！？!?「」『』（）()\[\]]+/g,'');
+  const small=new Set('ゃゅょぁぃぅぇぉゎゕゖャュョァィゥェォヮヵヶ');
+  const morae=[];
+  for(const ch of clean){if(small.has(ch)&&morae.length)morae[morae.length-1]+=ch;else morae.push(ch);}
+  const pos=pa[0];
+  return '<span class="pitch-pill">'+morae.map((m,i)=>{
+    const idx=i+1; let cls='pitch-m';
+    if(pos===0){if(idx>=2)cls+=' hi';}
+    else if(pos===1){if(idx===1)cls+=' drop';}
+    else{if(idx===pos)cls+=' drop';else if(idx>=2&&idx<pos)cls+=' hi';}
+    return '<span class="'+cls+'">'+esc(m)+'</span>';
+  }).join('')+'<span class="pitch-n">['+pos+']</span></span>';
+}
+function cnkrHTML(e){
+  if(!e||(!e.zh&&!e.kr&&!e.orig))return '';
+  let out='<div class="cnkr">';
+  if(e.zh||e.kr){
+    out+='<div class="cnkr-row">';
+    if(e.zh){
+      const [tr,si,py,same,gl,rk]=e.zh;
+      out+='<span class="cnkr-item"><span class="cnkr-b cn">CN</span>';
+      if(tr&&tr!==si&&tr!==e.w)out+='<span class="cnkr-hz" lang="zh-Hant">'+esc(tr)+'</span>';
+      out+='<span class="cnkr-hz" lang="zh-Hans">'+esc(si||e.w)+'</span><span class="cnkr-py">'+esc(py)+'</span>';
+      if(rk)out+='<span class="cnkr-rk">#'+Number(rk).toLocaleString()+'</span>';
+      out+='<span class="cnkr-def'+(same?' same':'')+'">'+(same?'✓ same':esc(gl))+'</span></span>';
+    }
+    if(e.kr){
+      const [hg,ro,same,gl,rk]=e.kr;
+      out+='<span class="cnkr-item"><span class="cnkr-b kr">KR</span><span class="cnkr-hz" lang="ko">'+esc(hg)+'</span><span class="cnkr-ro">'+esc(ro)+'</span>';
+      if(rk)out+='<span class="cnkr-rk">#'+Number(rk).toLocaleString()+'</span>';
+      out+='<span class="cnkr-def'+(same?' same':'')+'">'+(same?'✓ same':esc(gl))+'</span></span>';
+    }
+    out+='</div>';
+  }
+  if(e.orig&&e.orig[1]){
+    out+='<div class="cnkr-note"><span class="cnkr-nlbl">'+esc(e.orig[0]||'Note')+'</span><span>'+esc(e.orig[1])+'</span></div>';
+  }
+  return out+'</div>';
+}
+const SAVED_KEY='hoverPlayerSavedV1';
+function loadSaved(){try{return JSON.parse(localStorage.getItem(SAVED_KEY)||'[]');}catch(e){return [];}}
+function writeSaved(arr){try{localStorage.setItem(SAVED_KEY,JSON.stringify(arr));}catch(e){} updateSavedBtn(arr);}
+function updateSavedBtn(arr){const b=document.getElementById('savedBtn');if(b)b.textContent='★ Saved ('+(arr||loadSaved()).length+')';}
+function toggleSaveWord(w,r,m){
+  let arr=loadSaved();
+  const idx=arr.findIndex(x=>x.w===w&&x.r===r);
+  if(idx>=0)arr.splice(idx,1); else arr.unshift({w,r,m:m||'',t:Date.now()});
+  writeSaved(arr);
+  return idx<0;
+}
+function renderSavedModal(){
+  const arr=loadSaved(), list=document.getElementById('savedList');
+  if(!list)return;
+  list.innerHTML=arr.length?arr.map((x,i)=>'<div class="saved-it"><strong>'+esc(x.w)+'</strong><span style="color:#9be2c8">'+esc(x.r)+'</span><span style="color:#aaa;font-size:12.5px">'+esc(x.m)+'</span><button class="rm" data-i="'+i+'">✕</button></div>').join(''):'<div style="color:#888;padding:12px 0">Tap ☆ Save on any subtitle word to collect it for Kanji Studio.</div>';
+  list.querySelectorAll('.rm').forEach(b=>b.onclick=()=>{const a=loadSaved();a.splice(+b.dataset.i,1);writeSaved(a);renderSavedModal();});
+}
+window.goldApply=goldApply;
+window.goldLookup=goldLookup;
+
 function openEpisode(rec) {
   let ep;
   try { ep = parseData(rec.data); if (!Array.isArray(ep.lines)) throw 0; }
   catch (e) { lmsg('That episode\'s subtitles couldn\'t be read. Delete it and add it again.'); return; }
   const corr = rec.corr ? parseCorr(rec.corr) : [];
-  EP = ep; L = ep.lines; D = ep.dict || []; K = ep.kanji || {}; current_id = rec.id;
+  goldApply(ep); EP = ep; L = ep.lines; D = ep.dict || []; K = ep.kanji || {}; current_id = rec.id;
   if (!EP.title) EP.title = rec.title;
   const notes = applyCorrections(corr || []);
   document.title = EP.title + ' · Hover player';
@@ -520,13 +681,18 @@ function cardHTML(li, ri, wi) {
   const ents = (w.d || []).map(i => D[i]).filter(Boolean);
   const e = ents[0];
   const h = entryHead(w, e);
+  const isSaved = loadSaved().some(x => x.w === h.hw && x.r === (h.rd || (e && e.r) || ''));
+  const firstGl = e && e.senses && e.senses[0] ? (e.senses[0].gl || []).slice(0, 2).join('; ') : '';
   let html = '<div class="card"><div class="head"><span class="hw">' + esc(h.hw) + '</span>' +
-    (h.rd ? '<span class="rd">' + esc(h.rd) + '</span>' : '') + (h.alt ? '<span class="alt">' + esc(h.alt) + '</span>' : '') + '</div>';
+    (h.rd ? '<span class="rd">' + esc(h.rd) + '</span>' : '') + (h.alt ? '<span class="alt">' + esc(h.alt) + '</span>' : '') +
+    (e && e.pa ? pitchHTML(e.pa, e.r || h.rd) : '') +
+    '<button type="button" class="save-btn' + (isSaved ? ' saved' : '') + '" data-sw="' + esc(h.hw) + '" data-sr="' + esc(h.rd || (e && e.r) || '') + '" data-sm="' + esc(firstGl) + '">' + (isSaved ? '★ Saved' : '☆ Save') + '</button></div>';
   const tags = [];
   if (w.t !== h.hw) tags.push('<span class="tag form">written ' + esc(w.t) + '</span>');
   if (w.form) tags.push('<span class="tag form">' + esc(w.form) + '</span>');
   if (w.note) tags.push('<span class="tag">' + esc(w.note) + '</span>');
   if (e && e.common) tags.push('<span class="tag common">common</span>');
+  if (e && e.rk) tags.push('<span class="tag rk">JPDB #' + Number(e.rk).toLocaleString() + '</span>');
   if (w.kind === 'name') tags.push('<span class="tag">name</span>');
   if (w.kind === 'grammar') tags.push('<span class="tag">grammar</span>');
   if (tags.length) html += '<div class="tags">' + tags.join('') + '</div>';
@@ -541,7 +707,7 @@ function cardHTML(li, ri, wi) {
       const p = pos && pos !== lastPos ? '<span class="pos">' + esc(pos) + (s.misc && s.misc.length ? ' · ' + esc(s.misc.join(', ')) : '') + '</span>' : '';
       lastPos = pos || lastPos;
       return '<li>' + p + esc(s.gl.join('; ')) + '</li>';
-    }).join('') + '</ol>';
+    }).join('') + '</ol>' + cnkrHTML(e);
   } else if (!w.name && !w.here) {
     html += '<div class="note" style="color:var(--faint)">Not in the dictionary.</div>';
   }
@@ -553,8 +719,9 @@ function cardHTML(li, ri, wi) {
       const k = K[c];
       const y = [...new Set([].concat(k.kun || [], k.on || []))].slice(0, 3).join('・');
       const ow = (k.w || []).filter(x => !skip.has(x[0])).slice(0, per);
+      const ckb = (k.zh || k.kr) ? '<span class="kj-ck">' + (k.zh ? 'CN ' + esc(k.zh) : '') + (k.kr ? '<b>KR ' + esc(k.kr) + '</b>' : '') + '</span>' : '';
       return '<div class="kj"><span class="c">' + esc(c) + '</span><span class="m">' + esc((k.m || []).slice(0, 2).join(', ')) +
-        '<span class="y">' + esc(y) + '</span></span>' +
+        '<span class="y">' + esc(y) + '</span>' + ckb + '</span>' +
         (ow.length ? '<div class="ow">' + ow.map(x => '<span><b>' + esc(x[0]) + '</b><i>' + esc(x[1]) + '</i>' + esc(x[2]) + '</span>').join('') + '</div>' : '') +
         '</div>';
     }).join('') + '</div>';
@@ -637,5 +804,19 @@ refresh();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
+<button id="savedBtn" type="button" title="Saved vocabulary words">★ Saved (0)</button>
+<div id="savedModal"><div class="saved-box">
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <strong>Saved Words (for Kanji Studio)</strong>
+    <button id="savedClose" type="button" style="background:none;border:0;color:#aaa;font-size:18px;cursor:pointer">✕</button>
+  </div>
+  <div class="saved-list" id="savedList"></div>
+  <div class="saved-acts">
+    <button id="savedCopy" type="button">Copy word list</button>
+    <button id="savedDl" type="button">Download JSON</button>
+    <button id="savedClear" type="button" style="color:#f2a7bf;border-color:#5a3742">Clear</button>
+  </div>
+</div></div>
+
 </body>
 </html>
